@@ -14,6 +14,7 @@ const core = require('@actions/core');
 const exec = require('@actions/exec');
 const { getRegistry, TEMPLATE_STATUS_IN_VERIFICATION } = require('./registry');
 const github = require('./github');
+const { attachCliRejectionHandlerIfMain } = require('./attach-cli-rejection-handler');
 
 /**
  * Get the latest template version
@@ -21,18 +22,18 @@ const github = require('./github');
  * @param {string} templateName template name
  * @returns {Promise<string>}
  */
-async function getLatestVersion(templateName) {
+async function getLatestVersion (templateName) {
     let output = '';
     let error = '';
     const options = {
         listeners: {
-            stdout: data => output += data.toString(),
-            stderr: data => error += data.toString()
+            stdout: data => { output += data.toString() },
+            stderr: data => { error += data.toString() }
         },
         ignoreReturnCode: true,
         silent: true
-    }
-    let result = await exec.exec('npm', ['view', templateName, 'version', '--json'], options);
+    };
+    const result = await exec.exec('npm', ['view', templateName, 'version', '--json'], options);
     if (result !== 0) {
         let errorMsg = `Error fetching the latest version of ${templateName}\n`;
         errorMsg += `"npm view ${templateName} version --json" command failed\n\n`;
@@ -48,11 +49,11 @@ async function getLatestVersion(templateName) {
  * @param {string} url Url link
  * @returns {Promise<{available: boolean, error: string}>}
  */
-async function checkUrlAvailability(url) {
-    let result = {
+async function checkUrlAvailability (url) {
+    const result = {
         available: false,
         error: ''
-    }
+    };
     await fetch(url)
         .then(response => {
             if (response.status === 200) {
@@ -67,7 +68,7 @@ async function checkUrlAvailability(url) {
     return result;
 }
 
-(async () => {
+async function main () {
     try {
         const githubToken = process.env.GITHUB_TOKEN;
         const myArgs = process.argv.slice(2);
@@ -87,7 +88,7 @@ async function checkUrlAvailability(url) {
             const templateGithubUrl = template.links.github;
             const templateVersion = template.latestVersion;
 
-            let urlAvailability = await checkUrlAvailability(templateGithubUrl);
+            const urlAvailability = await checkUrlAvailability(templateGithubUrl);
             let latestVersion;
             let latestVersionError = '';
             try {
@@ -99,7 +100,7 @@ async function checkUrlAvailability(url) {
             if (urlAvailability.available !== true || latestVersionError !== '') {
                 templatesToRemove++;
                 const removeIssueNumber = await github.createRemoveIssue(githubToken, templateName, githubRepoOwner, githubRepo);
-                let messages = [];
+                const messages = [];
                 messages.push(`${githubIssuesUrl}/${removeIssueNumber} issue created to remove ${templateName}`);
                 if (urlAvailability.available !== true) {
                     messages.push(`- ${templateGithubUrl} is not available anymore`);
@@ -119,7 +120,7 @@ async function checkUrlAvailability(url) {
             if (latestVersion !== templateVersion) {
                 templatesToUpdate++;
                 const updateIssueNumber = await github.createUpdateIssue(githubToken, templateName, latestVersion, githubRepoOwner, githubRepo);
-                let messages = [];
+                const messages = [];
                 messages.push(`${githubIssuesUrl}/${updateIssueNumber} issue created to update ${templateName}`);
                 messages.push(`- There is the newest ${latestVersion} version, the version in Template Registry is ${templateVersion}`);
                 await github.createComment(githubToken, issueNumber, messages.join('\n'), githubRepoOwner, githubRepo);
@@ -132,4 +133,15 @@ async function checkUrlAvailability(url) {
         core.setOutput('error', `:x: ${e.message}`);
         throw e;
     }
-})();
+}
+
+const runPromise = main();
+
+attachCliRejectionHandlerIfMain(runPromise, require.main === module);
+
+module.exports = {
+    main,
+    runPromise,
+    getLatestVersion,
+    checkUrlAvailability
+};

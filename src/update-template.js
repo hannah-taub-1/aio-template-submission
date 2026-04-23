@@ -13,6 +13,7 @@ const core = require('@actions/core');
 const { getNpmPackageMetadata } = require('./npm-package-metadata');
 const { getFromRegistry, updateInRegistry, TEMPLATE_STATUS_ERROR, TEMPLATE_STATUS_IN_VERIFICATION } = require('./registry');
 const { TEMPLATE_STATUS_APPROVED, TEMPLATE_STATUS_REJECTED } = require('../src/registry');
+const { attachCliRejectionHandlerIfMain } = require('./attach-cli-rejection-handler');
 
 // Simple script that collects template metadata and updates it in the registry
 async function main () {
@@ -89,10 +90,6 @@ async function main () {
 
 const runPromise = main();
 
-if (require.main === module) {
-    runPromise.catch(() => {
-        process.exitCode = 1;
-    });
-}
+attachCliRejectionHandlerIfMain(runPromise, require.main === module);
 
 module.exports = { main, runPromise };

@@ -57,16 +57,19 @@
     "coveragePathIgnorePatterns": [
       "<rootDir>/tests/__fixtures__/"
     ],
-    "collectCoverageFrom": [],
+    "collectCoverageFrom": [
+      "src/**/*.js"
+    ],
     "reporters": [
       "default",
       "jest-junit"
     ],
     "coverageThreshold": {
       "global": {
-        "branches": 97,
-        "lines": 95,
-        "statements": 95
+        "branches": 100,
+        "functions": 100,
+        "lines": 100,
+        "statements": 100
       }
     }
   },

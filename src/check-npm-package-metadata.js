@@ -11,31 +11,38 @@ governing permissions and limitations under the License.
 
 const core = require('@actions/core');
 const metadata = require('@adobe/aio-lib-template-validation');
+const { attachCliRejectionHandlerIfMain } = require('./attach-cli-rejection-handler');
 
-(async () => {
-  const myArgs = process.argv.slice(2);
-  const path = myArgs[0];
-  try {
-    var results = await metadata.checkTemplateMetadata(path);
-  } catch (e) {
-    core.setOutput('error', `:x: ${e.message}`);
-    throw e;
-  }
-
-  if (results.stats.failures !== 0) {
-    let errors = [];
-    for (const failure of results.failures) {
-      errors.push(`\n**${failure.description}**\n`);
-      for (const error of failure.errors) {
-        errors.push(`:x: ${error.message || error}`);
-        if (error.suggestion) {
-          errors.push(`${error.suggestion}`);
-        }
-      }
+async function main () {
+    const myArgs = process.argv.slice(2);
+    const templatePath = myArgs[0];
+    let results;
+    try {
+        results = await metadata.checkTemplateMetadata(templatePath);
+    } catch (e) {
+        core.setOutput('error', `:x: ${e.message}`);
+        throw e;
     }
-    let errorMessage = errors.join('\n');
-    core.setOutput('error', `${errorMessage}`);
-    throw new Error(errorMessage);
-  }
 
-})();
+    if (results.stats.failures !== 0) {
+        const errors = [];
+        for (const failure of results.failures) {
+            errors.push(`\n**${failure.description}**\n`);
+            for (const error of failure.errors) {
+                errors.push(`:x: ${error.message || error}`);
+                if (error.suggestion) {
+                    errors.push(`${error.suggestion}`);
+                }
+            }
+        }
+        const errorMessage = errors.join('\n');
+        core.setOutput('error', `${errorMessage}`);
+        throw new Error(errorMessage);
+    }
+}
+
+const runPromise = main();
+
+attachCliRejectionHandlerIfMain(runPromise, require.main === module);
+
+module.exports = { main, runPromise };

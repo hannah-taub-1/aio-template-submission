@@ -15,6 +15,7 @@ const { isAdobeRecommended } = require('./is-adobe-recommended');
 const { getNpmPackageMetadata } = require('./npm-package-metadata');
 const { isInRegistry, addToRegistry, getFromRegistry, updateInRegistry, TEMPLATE_STATUS_IN_VERIFICATION, TEMPLATE_STATUS_APPROVED }
     = require('./registry');
+const { attachCliRejectionHandlerIfMain } = require('./attach-cli-rejection-handler');
 
 // Simple script that collects template metadata and adds it to the registry
 async function main () {
@@ -83,10 +84,6 @@ async function main () {
 
 const runPromise = main();
 
-if (require.main === module) {
-    runPromise.catch(() => {
-        process.exitCode = 1;
-    });
-}
+attachCliRejectionHandlerIfMain(runPromise, require.main === module);
 
 module.exports = { main, runPromise };
