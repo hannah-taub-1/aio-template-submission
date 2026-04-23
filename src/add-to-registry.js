@@ -17,7 +17,7 @@ const { isInRegistry, addToRegistry, getFromRegistry, updateInRegistry, TEMPLATE
     = require('./registry');
 
 // Simple script that collects template metadata and adds it to the registry
-(async () => {
+async function main () {
     try {
         const myArgs = process.argv.slice(2);
         const packagePath = myArgs[0];
@@ -79,4 +79,14 @@ const { isInRegistry, addToRegistry, getFromRegistry, updateInRegistry, TEMPLATE
         core.setOutput('error', e.message);
         throw e;
     }
-})();
+}
+
+const runPromise = main();
+
+if (require.main === module) {
+    runPromise.catch(() => {
+        process.exitCode = 1;
+    });
+}
+
+module.exports = { main, runPromise };

@@ -13,8 +13,12 @@ const { expect, describe, test } = require('@jest/globals');
 const { generateRegistryItem } = require('./helper');
 const { isInRegistry, addToRegistry, getFromRegistry, updateInRegistry, TEMPLATE_STATUS_IN_VERIFICATION, TEMPLATE_STATUS_APPROVED }
     = require('../src/registry');
+const core = require('@actions/core');
 
 jest.mock('../src/registry');
+jest.mock('@actions/core', () => ({
+    setOutput: jest.fn()
+}));
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -55,9 +59,11 @@ describe('Verify adding template to registry', () => {
 
         const script = '../src/add-to-registry.js';
         process.argv = ['node', script, 'tests/templatePackage', gitHubUrl, npmPackageName, 'false'];
-        jest.isolateModules(async () => {
-            await require(script);
+        let runPromise;
+        jest.isolateModules(() => {
+            ({ runPromise } = require(script));
         });
+        await runPromise;
     });
 
     test('Verify that "add-to-registry.js" correctly processes InVerification template', async () => {
@@ -96,9 +102,11 @@ describe('Verify adding template to registry', () => {
 
         const script = '../src/add-to-registry.js';
         process.argv = ['node', script, 'tests/templatePackage', gitHubUrl, npmPackageName, 'true'];
-        jest.isolateModules(async () => {
-            await require(script);
+        let runPromise;
+        jest.isolateModules(() => {
+            ({ runPromise } = require(script));
         });
+        await runPromise;
     });
 
     test('Verify that "add-to-registry.js" adds template missing optional properties in install.yml', async () => {
@@ -122,8 +130,28 @@ describe('Verify adding template to registry', () => {
 
         const script = '../src/add-to-registry.js';
         process.argv = ['node', script, 'tests/templatePackageNotImplementingExtensionPoint', gitHubUrl, npmPackageName, 'true'];
-        jest.isolateModules(async () => {
-            await require(script);
+        let runPromise;
+        jest.isolateModules(() => {
+            ({ runPromise } = require(script));
         });
+        await runPromise;
+    });
+
+    test('Verify that "add-to-registry.js" rejects when template already exists and is not InVerification', async () => {
+        const gitHubUrl = 'https://github.com/adobe/app-builder-template';
+        const npmPackageName = '@adobe/app-builder-template';
+        isInRegistry.mockReturnValueOnce(true);
+        const existing = generateRegistryItem(npmPackageName, TEMPLATE_STATUS_APPROVED);
+        getFromRegistry.mockReturnValueOnce(existing);
+
+        const script = '../src/add-to-registry.js';
+        process.argv = ['node', script, 'tests/templatePackage', gitHubUrl, npmPackageName, 'false'];
+
+        let runPromise;
+        jest.isolateModules(() => {
+            ({ runPromise } = require(script));
+        });
+        await expect(runPromise).rejects.toThrow(/already exists in Template Registry/);
+        expect(core.setOutput).toHaveBeenCalledWith('error', expect.stringContaining('already exists in Template Registry'));
     });
 });

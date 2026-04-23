@@ -13,6 +13,11 @@ const { expect, describe, test } = require('@jest/globals');
 const { when } = require('jest-when');
 const { generateRegistryItem, getRegistryJsonSchema } = require('./helper');
 const fs = require('fs');
+const core = require('@actions/core');
+
+jest.mock('@actions/core', () => ({
+    setOutput: jest.fn()
+}));
 
 jest.mock('fs', () => ({
     promises: {
@@ -43,5 +48,21 @@ describe('Verify template removal action', () => {
 
         let newRegistryItems = [registryItem1];
         expect(fs.writeFileSync).toHaveBeenCalledWith('registry.json', JSON.stringify(newRegistryItems, null, 4));
+    });
+
+    test('Verify that "remove-from-registry.js" surfaces errors when template is missing', () => {
+        when(fs.readFileSync).calledWith('registry.schema.json').mockReturnValue(getRegistryJsonSchema());
+        when(fs.readFileSync).calledWith('registry.json').mockReturnValue(JSON.stringify([], null, 4));
+
+        const script = '../src/remove-from-registry.js';
+        const templateName = '@missing/template';
+        process.argv = ['node', script, templateName];
+
+        expect(() => {
+            jest.isolateModules(() => {
+                require(script);
+            });
+        }).toThrow(':x: Template with name `' + templateName + '` does not exist in Template Registry.');
+        expect(core.setOutput).toHaveBeenCalledWith('error', ':x: Template with name `' + templateName + '` does not exist in Template Registry.');
     });
 });

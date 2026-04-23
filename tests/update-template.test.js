@@ -12,6 +12,7 @@ governing permissions and limitations under the License.
 const { generateRegistryItem } = require('./helper');
 const { getFromRegistry, updateInRegistry, TEMPLATE_STATUS_APPROVED, TEMPLATE_STATUS_IN_VERIFICATION, TEMPLATE_STATUS_REJECTED }
     = require('../src/registry');
+const core = require('@actions/core');
 const gitHubUrl = 'https://github.com/adobe/app-builder-template';
 const npmPackageName = '@adobe/app-builder-template';
 
@@ -52,9 +53,11 @@ describe('Verify updating template in registry', () => {
 
         const script = '../src/update-template.js';
         process.argv = ['node', script, 'tests/templatePackage', gitHubUrl, npmPackageName, ''];
-        jest.isolateModules(async () => {
-            await require(script);
+        let runPromise;
+        jest.isolateModules(() => {
+            ({ runPromise } = require(script));
         });
+        await runPromise;
     });
 
     test('Verify that adobeRecommended flag is not updated after creation', async () => {
@@ -88,9 +91,11 @@ describe('Verify updating template in registry', () => {
 
         const script = '../src/update-template.js';
         process.argv = ['node', script, 'tests/templatePackage', gitHubUrl, npmPackageName, TEMPLATE_STATUS_APPROVED];
-        jest.isolateModules(async () => {
-            await require(script);
+        let runPromise;
+        jest.isolateModules(() => {
+            ({ runPromise } = require(script));
         });
+        await runPromise;
     });
 
     test('Verify that "update-template.js" sets publishDate if missing', async () => {
@@ -132,9 +137,11 @@ describe('Verify updating template in registry', () => {
 
         const script = '../src/update-template.js';
         process.argv = ['node', script, 'tests/templatePackage', gitHubUrl, npmPackageName, TEMPLATE_STATUS_APPROVED];
-        jest.isolateModules(async () => {
-            await require(script);
+        let runPromise;
+        jest.isolateModules(() => {
+            ({ runPromise } = require(script));
         });
+        await runPromise;
     });
 
     test('Verify that "update-template.js" deletes from Template Registry record deleted install.yml properties', async () => {
@@ -160,8 +167,43 @@ describe('Verify updating template in registry', () => {
 
         const script = '../src/update-template.js';
         process.argv = ['node', script, 'tests/templatePackageNotImplementingExtensionPoint', gitHubUrl, npmPackageName, TEMPLATE_STATUS_REJECTED];
-        jest.isolateModules(async () => {
-            await require(script);
+        let runPromise;
+        jest.isolateModules(() => {
+            ({ runPromise } = require(script));
         });
+        await runPromise;
+    });
+
+    test('Verify that "update-template.js" rejects invalid template status', async () => {
+        const existingRegistryItem = generateRegistryItem(npmPackageName);
+        getFromRegistry.mockReturnValue(existingRegistryItem);
+
+        const script = '../src/update-template.js';
+        process.argv = ['node', script, 'tests/templatePackage', gitHubUrl, npmPackageName, 'NotARealStatus'];
+
+        let runPromise;
+        jest.isolateModules(() => {
+            ({ runPromise } = require(script));
+        });
+        await expect(runPromise).rejects.toThrow(':x: Invalid template status.');
+        expect(core.setOutput).toHaveBeenCalledWith('error', ':x: Invalid template status.');
+    });
+
+    test('Verify that "update-template.js" surfaces registry update errors', async () => {
+        const existingRegistryItem = generateRegistryItem(npmPackageName);
+        getFromRegistry.mockReturnValue(existingRegistryItem);
+        updateInRegistry.mockImplementationOnce(() => {
+            throw new Error(':x: Template with name `@adobe/app-builder-template` does not exist in Template Registry.');
+        });
+
+        const script = '../src/update-template.js';
+        process.argv = ['node', script, 'tests/templatePackage', gitHubUrl, npmPackageName, TEMPLATE_STATUS_APPROVED];
+
+        let runPromise;
+        jest.isolateModules(() => {
+            ({ runPromise } = require(script));
+        });
+        await expect(runPromise).rejects.toThrow(/does not exist in Template Registry/);
+        expect(core.setOutput).toHaveBeenCalledWith('error', expect.stringMatching(/does not exist in Template Registry/));
     });
 });

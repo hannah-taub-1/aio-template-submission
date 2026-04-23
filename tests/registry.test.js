@@ -137,4 +137,17 @@ describe('Verify "Template Registry" operations', () => {
         expect(() => registry.getFromRegistry(templateName))
             .toThrow(':x: Template with name `' + templateName + '` does not exist in Template Registry.');
     });
+
+    test('Verify that addToRegistry() throws when writing registry.json fails', () => {
+        let registryItems = [];
+        registryItems.push(generateRegistryItem('@adobe/app-builder-template-1'));
+        when(fs.readFileSync).calledWith('registry.json').mockReturnValue(JSON.stringify(registryItems, null, 4));
+        const newRegistryItem = generateRegistryItem('@adobe/app-builder-template-new');
+        fs.writeFileSync.mockImplementationOnce(() => {
+            throw new Error('disk full');
+        });
+
+        expect(() => registry.addToRegistry(newRegistryItem))
+            .toThrow(':x: Error occurred during writing to Template Registry.');
+    });
 });

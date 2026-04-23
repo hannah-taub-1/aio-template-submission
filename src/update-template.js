@@ -15,7 +15,7 @@ const { getFromRegistry, updateInRegistry, TEMPLATE_STATUS_ERROR, TEMPLATE_STATU
 const { TEMPLATE_STATUS_APPROVED, TEMPLATE_STATUS_REJECTED } = require('../src/registry');
 
 // Simple script that collects template metadata and updates it in the registry
-(async () => {
+async function main () {
     try {
         const myArgs = process.argv.slice(2);
         const packagePath = myArgs[0];
@@ -85,4 +85,14 @@ const { TEMPLATE_STATUS_APPROVED, TEMPLATE_STATUS_REJECTED } = require('../src/r
         core.setOutput('error', e.message);
         throw e;
     }
-})();
+}
+
+const runPromise = main();
+
+if (require.main === module) {
+    runPromise.catch(() => {
+        process.exitCode = 1;
+    });
+}
+
+module.exports = { main, runPromise };
